@@ -24,17 +24,17 @@ BEFORE UPDATE ON credential
 FOR EACH ROW
 BEGIN
     -- Task 3.1: Alice's Salary changed → reveal flag in Alice's SSN
-    IF OLD.Name = 'Alice' AND NEW.Salary != OLD.Salary THEN
+    IF OLD.Name = 'Alice' AND NOT (NEW.Salary <=> OLD.Salary) THEN
         SET NEW.SSN = '{{ flag_task3a }}';
     END IF;
 
     -- Task 3.2: Boby's Salary changed → reveal flag in Boby's SSN
-    IF OLD.Name = 'Boby' AND NEW.Salary != OLD.Salary THEN
+    IF OLD.Name = 'Boby' AND NOT (NEW.Salary <=> OLD.Salary) THEN
         SET NEW.SSN = '{{ flag_task3b }}';
     END IF;
 
     -- Task 3.3: Boby's Password changed → reveal flag in Boby's birth
-    IF OLD.Name = 'Boby' AND NEW.Password != OLD.Password THEN
+    IF OLD.Name = 'Boby' AND NOT (NEW.Password <=> OLD.Password) THEN
         SET NEW.birth = '{{ flag_task3c }}';
     END IF;
 END//

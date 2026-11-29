@@ -27,13 +27,17 @@ adapted as described below.
   transient network failures (observed once: a mid-download TCP reset
   pulling the `mysql:8.0.22` base image).
 - Provisioning then plants a **different secret per sandbox** into three
-  normally-empty database columns, and writes a small file,
-  `~/task3_targets.txt`, with three more per-sandbox target values. This
-  is what makes every student's flags different (see "Anti-cheat" below).
-- Official CyberRange CZ roles (`user-access` and `sandbox-logging`)
-  are fetched automatically by the platform via
-  `provisioning/requirements.yml`, following the same architecture as
-  the `library-seed-prng` and `library-junior-hacker` scenarios.
+  normally-empty database columns (Tasks 1 and 2) and installs a MySQL
+  `BEFORE UPDATE` trigger (`trg_flag_task3`, rendered from
+  `triggers.sql.j2`) that reveals the Task 3 flags only after the
+  student's SQL injection successfully alters `Alice.Salary`,
+  `Boby.Salary`, or `Boby.Password`. This guarantees every student's
+  flags are unique and cannot be read prior to performing the attack (see
+  "Anti-cheat" below).
+- Official CyberRange CZ roles (`user-access`, `sandbox-logging`, `chrony`,
+  `hosts-aliases`) are listed in `provisioning/requirements.yml` and
+  fetched automatically by the platform, following the same architecture
+  as `library-seed-prng` and `library-junior-hacker`.
 
 ## Levels and scoring (200 points = 20/20)
 
@@ -57,29 +61,36 @@ score by 10 to get the grade out of 20.
 | 9 | Task 4 - Prepared statement fix | Training | 30 | same for all (fixed message) |
 | | **Total** | | **200** (= 20/20) | |
 
-Hint penalties are between **5 and 15 points** (0.5-1.5 on the /20
-scale), set per hint in `training.json` (`hint_penalty` field).
-Revealing a level's full `solution` is also penalized
-(`solution_penalized: true`) on every training level except Task 1.
+Each training level provides 3 gradual hints (`hint_penalty` between **2
+and 9 points**, i.e., 0.2-0.9 on the /20 scale) so students who use all
+hints still retain positive points. Revealing a level's full `solution`
+(`Reveal Solution`, which includes `${ANSWER}`) gives the flag so a stuck
+student can continue, but awards **0 points** for that level
+(`solution_penalized: true` on every training level).
 
-## Anti-cheat: per-student flags (APG)
+## Anti-cheat: per-student flags (APG) & MySQL triggers
 
 This definition uses CyberRange CZ's **APG (Automatic Problem
-Generation)** mechanism:
+Generation)** mechanism combined with dynamic MySQL triggers:
 
-- `variables.yml` declares 6 variables (`secret_task1`, `secret_task2a`,
-  `secret_task2b`, `target_salary_self`, `target_salary_boby`,
-  `target_password_boby`). Each is generated once per sandbox.
+- `variables.yml` declares 6 `password`-type (12-character) variables
+  (`secret_task1`, `secret_task2a`, `secret_task2b`, `flag_task3a`,
+  `flag_task3b`, `flag_task3c`). Each is generated once per sandbox.
 - The matching training levels have `"variant_answers": true` and
   `"answer_variable_name"` set to the variable name, instead of a static
   `"answer"`.
 - `training.json` has `"variant_sandboxes": true` at the top level, which
   is required for APG trainings.
 - Provisioning (`provisioning/roles/seed_lab/tasks/main.yml`) reads these
-  generated values as Ansible variables of the same name and uses them to
-  (a) edit three otherwise-unused database columns (Alice's `NickName`,
-  Admin's `NickName` and `Email`) and (b) write the three UPDATE-task
-  targets to `~/task3_targets.txt` on the seed host.
+  generated values as Ansible variables and:
+  (a) plants `secret_task1`, `secret_task2a`, `secret_task2b` into three
+  otherwise-empty columns (Alice's `NickName`, Admin's `NickName` and
+  `Email`), and
+  (b) installs the MySQL `BEFORE UPDATE` trigger `trg_flag_task3` (from
+  `triggers.sql.j2`) on `credential`:
+  - `Alice.Salary` changes -> writes `flag_task3a` into `Alice.SSN`
+  - `Boby.Salary` changes -> writes `flag_task3b` into `Boby.SSN`
+  - `Boby.Password` changes -> writes `flag_task3c` into `Boby.birth`
 
 Levels 5 (stacked queries) and 9 (prepared statement) use a **static**
 answer instead, because their flag is a conceptual/fixed outcome
@@ -142,12 +153,14 @@ sqli-seed-lab/
 │   ├── host_vars/seed.yml
 │   └── roles/
 │       ├── hosts/            # common host packages (net-tools, curl, vim, nano...)
-│       ├── user-access/      # user account setup
 │       └── seed_lab/
-│           ├── tasks/main.yml  # deploy, plant flags, strip admin rights
-│           └── files/Labsetup/ # official SEED lab files (1 file patched)
+│           ├── defaults/main.yml       # local fallback defaults
+│           ├── tasks/main.yml          # deploy, plant flags, install triggers, strip admin rights
+│           ├── templates/triggers.sql.j2 # MySQL BEFORE UPDATE trigger for Task 3 flags
+│           └── files/Labsetup/         # official SEED lab files (1 file patched)
 ├── training/
 │   └── training.json          # Training Definition, imported separately
+├── STUDENT_CORRECTION.md      # Detailed step-by-step student correction guide
 ├── README.md
 ├── LICENSE                    # MIT, code only
 ├── ATTRIBUTION.txt            # CC BY-NC-SA notice for the SEED content

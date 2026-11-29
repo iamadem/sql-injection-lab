@@ -36,5 +36,7 @@ scenario by Miriam Galikova / Masaryk University, used here only as a
 structural template (see that project's own LICENSE/ATTRIBUTION for its
 terms).
 
-The provisioning/roles/user-access/ role is an unmodified copy of:
+The `user-access` and `sandbox-logging` roles referenced in
+provisioning/requirements.yml are unmodified CyberRangeCZ roles:
   https://github.com/cyberrangecz/ansible-role-user-access (v1.0.0)
+  https://github.com/cyberrangecz/ansible-role-sandbox-logging (v1.0.0)

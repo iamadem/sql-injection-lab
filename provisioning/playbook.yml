@@ -1,10 +1,10 @@
 ---
 # Provisioning for the SEED Lab "SQL Injection Attack" for CyberRangeCZ.
 #
-# The variables secret_task1, secret_task2a, secret_task2b, target_salary_self,
-# target_salary_boby, target_password_boby are generated per-sandbox by the platform
-# from ../variables.yml and passed as extra vars.
-# Default values below are provided as fallbacks for off-platform / local testing.
+# The variables secret_task1, secret_task2a, secret_task2b, flag_task3a,
+# flag_task3b, and flag_task3c are generated per-sandbox by the platform from
+# ../variables.yml and passed as extra vars.
+# Fallback defaults live in roles/seed_lab/defaults/main.yml for local testing.
 
 # Common tools on all hosts (curl, net-tools, vim, nano...)
 - name: Configuring hosts
