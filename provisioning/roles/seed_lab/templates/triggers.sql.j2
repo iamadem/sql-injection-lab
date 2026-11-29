@@ -1,0 +1,42 @@
+-- ---------------------------------------------------------------------------
+-- Per-sandbox MySQL triggers for Tasks 3.1, 3.2 and 3.3.
+-- Installed by Ansible after docker-compose up + MySQL readiness.
+--
+-- Design: the flag does not exist anywhere until the student's SQL injection
+-- actually fires. Each trigger watches a column that is unreachable through
+-- the legitimate Edit-Profile form. When a successful injection changes that
+-- column, the trigger writes the per-sandbox flag into a *different* column
+-- — but only then.
+--
+-- Task 3.1: watches Alice.Salary  → plants flag into Alice.SSN
+-- Task 3.2: watches Boby.Salary   → plants flag into Boby.SSN
+-- Task 3.3: watches Boby.Password → plants flag into Boby.birth
+-- ---------------------------------------------------------------------------
+
+USE sqllab_users;
+
+DELIMITER //
+
+DROP TRIGGER IF EXISTS trg_flag_task3//
+
+CREATE TRIGGER trg_flag_task3
+BEFORE UPDATE ON credential
+FOR EACH ROW
+BEGIN
+    -- Task 3.1: Alice's Salary changed → reveal flag in Alice's SSN
+    IF OLD.Name = 'Alice' AND NEW.Salary != OLD.Salary THEN
+        SET NEW.SSN = '{{ flag_task3a }}';
+    END IF;
+
+    -- Task 3.2: Boby's Salary changed → reveal flag in Boby's SSN
+    IF OLD.Name = 'Boby' AND NEW.Salary != OLD.Salary THEN
+        SET NEW.SSN = '{{ flag_task3b }}';
+    END IF;
+
+    -- Task 3.3: Boby's Password changed → reveal flag in Boby's birth
+    IF OLD.Name = 'Boby' AND NEW.Password != OLD.Password THEN
+        SET NEW.birth = '{{ flag_task3c }}';
+    END IF;
+END//
+
+DELIMITER ;

@@ -25,22 +25,21 @@ secret_task2b:
   type: password
   length: 12
 
-# Task 3.1 - the exact salary the student must set for their own
-# account (Alice) through the UPDATE-statement injection.
-target_salary_self:
-  type: port
-  min: 150000
-  max: 399999
-  prohibited: [400000]
+# Task 3.1 - revealed in Alice's SSN column only after the student
+# successfully injects an UPDATE that changes Alice's Salary.
+# A MySQL BEFORE UPDATE trigger plants this flag when Salary changes.
+flag_task3a:
+  type: password
+  length: 12
 
-# Task 3.2 - the exact salary the student must set for Boby's account.
-target_salary_boby:
-  type: port
-  min: 2
-  max: 9999
+# Task 3.2 - revealed in Boby's SSN column only after the student
+# successfully injects an UPDATE that changes Boby's Salary.
+flag_task3b:
+  type: password
+  length: 12
 
-# Task 3.3 - the exact new password the student must set for Boby's
-# account, then use to log in as Boby.
-target_password_boby:
+# Task 3.3 - revealed in Boby's birth column only after the student
+# successfully injects an UPDATE that changes Boby's Password.
+flag_task3c:
   type: password
   length: 12

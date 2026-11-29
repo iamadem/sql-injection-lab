@@ -31,7 +31,7 @@
       "estimated_duration": 3,
       "minimal_possible_solve_time": null,
       "passkey": "start",
-      "cloud_content": "Connect to your sandbox, then submit **`start`**.\n\n### Sandbox access\n1. In the topology overview, right-click on **`seed`** and choose **Open GUI**, or connect over SSH as **`seed`** with password **`dees`** (the standard SEED VM account; it has no admin rights on this sandbox).\n2. The web application and its MySQL database are already built and running as Docker containers on this machine (`docker-compose ps` inside `~/Labsetup` to check).\n3. The application is reachable at `http://www.seed-server.com` from inside the sandbox.\n4. Your personal targets for Task 3 are in `~/task3_targets.txt`.",
+      "cloud_content": "Connect to your sandbox, then submit **`start`**.\n\n### Sandbox access\n1. In the topology overview, right-click on **`seed`** and choose **Open GUI**, or connect over SSH as **`seed`** with password **`dees`** (the standard SEED VM account; it has no admin rights on this sandbox).\n2. The web application and its MySQL database are already built and running as Docker containers on this machine (`docker-compose ps` inside `~/Labsetup` to check).\n3. The application is reachable at `http://www.seed-server.com` from inside the sandbox.",
       "local_content": "This sandbox has not been tested for use with local sandbox."
     },
     {
@@ -177,9 +177,9 @@
       "estimated_duration": 12,
       "minimal_possible_solve_time": null,
       "answer": null,
-      "answer_variable_name": "target_salary_self",
-      "content": "Log in to the Edit-Profile page as Alice (`seedalice` is the real password) and look at the backend query (`unsafe_edit_backend.php`):\n\n```php\n$sql = \"UPDATE credential SET nickname='$input_nickname',\n        email='$input_email', address='$input_address',\n        Password='$hashed_pwd', PhoneNumber='$input_phonenumber'\n        WHERE ID=$id;\";\n```\n\nEmployees are not authorized to change their `salary` column through this form, but one of the fields above is not sanitized. Use it to also update your own `Salary`.\n\nYour personal target is in `~/task3_targets.txt` on the seed host. Set your (Alice's) salary to **exactly** that value, then log back in (Task 1 query or the home page) to confirm it changed.\n\nThe flag is the target salary value itself.",
-      "solution": "Inject through the `nickname` (or any other unsanitized) field, for example:\n`nickname = x', Salary='<target>` \nso the resulting query becomes:\n`UPDATE credential SET nickname='x', Salary='<target>', email=...`",
+      "answer_variable_name": "flag_task3a",
+      "content": "Log in to the Edit-Profile page as Alice (`seedalice` is the real password) and look at the backend query (`unsafe_edit_backend.php`):\n\n```php\n$sql = \"UPDATE credential SET nickname='$input_nickname',\n        email='$input_email', address='$input_address',\n        Password='$hashed_pwd', PhoneNumber='$input_phonenumber'\n        WHERE ID=$id;\";\n```\n\nEmployees are not authorized to change their `Salary` column through this form, but one of the fields above is not sanitized. Use it to also update your own `Salary` to **any** value different from the current one (e.g. `999999`).\n\nOnce your injection has successfully changed Alice's Salary, **log back in** (Task 1 query or the home page) and look at Alice's **SSN** column. The flag will have appeared there — it did not exist before your injection.",
+      "solution": "Inject through the `nickname` (or any other unsanitized) field, for example:\n`nickname = x', Salary='999999` \nso the resulting query becomes:\n`UPDATE credential SET nickname='x', Salary='999999', email=...`\n\nAfter the injection fires, log back in and read Alice's **SSN** column — the flag appears there (planted by a MySQL trigger that fires when Alice's Salary changes).",
       "solution_penalized": true,
       "hints": [
         {
@@ -190,7 +190,7 @@
         },
         {
           "title": "What should I inject?",
-          "content": "Close the value with a quote, then add a comma and `Salary='<target>'`, for example: `x', Salary='<target>` as the nickname.",
+          "content": "Close the value with a quote, then add a comma and `Salary='999999'` (or any number), for example: `x', Salary='999999` as the nickname. After it works, check Alice's SSN column for the flag.",
           "hint_penalty": 15,
           "order": 1
         }
@@ -211,9 +211,9 @@
       "estimated_duration": 10,
       "minimal_possible_solve_time": null,
       "answer": null,
-      "answer_variable_name": "target_salary_boby",
-      "content": "Repeat the Task 3.1 technique, but this time target **Boby's** row instead of your own (you are editing your own profile, but the injected SQL can reference any row with its own `WHERE`, or you can inject a second condition that overrides `ID=$id`).\n\nSet Boby's salary to the value given in `~/task3_targets.txt`.\n\nThe flag is that target salary value.",
-      "solution": "Set `NickName` to `x', Salary='<target>` and `PhoneNumber` to `x' WHERE Name='Boby' -- -` (with **no** semicolon `;`, because `mysqli::query()` rejects multi-statement syntax).\n\nThis turns the query into:\n`UPDATE credential SET nickname='x', Salary='<target>', ..., PhoneNumber='x' WHERE Name='Boby' -- -' where ID=1;`",
+      "answer_variable_name": "flag_task3b",
+      "content": "Repeat the Task 3.1 technique, but this time target **Boby's** row instead of your own (you are editing your own profile, but the injected SQL can reference any row with its own `WHERE`).\n\nChange Boby's Salary to **any** value different from the current one.\n\nOnce the injection succeeds, check Boby's **SSN** column (by querying the database in the MySQL container as in Task 1, or by logging in as Admin). The flag will have appeared there.",
+      "solution": "Set `NickName` to `x', Salary='1` and `PhoneNumber` to `x' WHERE Name='Boby' -- -` (with **no** semicolon `;`, because `mysqli::query()` rejects multi-statement syntax).\n\nThis turns the query into:\n`UPDATE credential SET nickname='x', Salary='1', ..., PhoneNumber='x' WHERE Name='Boby' -- -' WHERE ID=1;`\n\nAfter the injection, read Boby's **SSN** column — the flag appears there (planted by a MySQL trigger that fires when Boby's Salary changes).",
       "solution_penalized": true,
       "hints": [
         {
@@ -223,8 +223,8 @@
           "order": 0
         },
         {
-          "title": "Which field should carry the payload?",
-          "content": "Put `x', Salary='<target>` in `NickName` (as in Task 3.1) and the `WHERE Name='Boby' -- -` redirect in `PhoneNumber` (the last field in the query).",
+          "title": "Where does the flag appear?",
+          "content": "After successfully changing Boby's Salary, check Boby's **SSN** column — the flag is revealed there by a database trigger.",
           "hint_penalty": 10,
           "order": 1
         }
@@ -245,20 +245,20 @@
       "estimated_duration": 15,
       "minimal_possible_solve_time": null,
       "answer": null,
-      "answer_variable_name": "target_password_boby",
-      "content": "The database stores `SHA1(password)`, not the plaintext. Using the same injection technique as Task 3.2, set Boby's password to the value given in `~/task3_targets.txt`.\n\nRemember that `unsafe_edit_backend.php` already hashes whatever password value is submitted through the Edit-Profile form before building the query, so if you go through the form normally you do not need to hash it yourself.\n\nThen **log in as Boby** on the login page using this new password to confirm it worked.\n\nThe flag is the new password you set.",
-      "solution": "Easiest path: log in as Alice, open Edit Profile, enter Boby's target password in the **Password** field (the PHP code hashes it with `sha1()` automatically), and put `x' WHERE Name='Boby' -- -` (with **no** semicolon `;`) in the **PhoneNumber** field. It must be `PhoneNumber` because `PhoneNumber` comes *after* `Password` in the `UPDATE` query — putting `-- -` in an earlier field would comment out the `Password` assignment.",
+      "answer_variable_name": "flag_task3c",
+      "content": "The database stores `SHA1(password)`, not the plaintext. Using the same injection technique as Task 3.2, change Boby's password to **any** new value.\n\nRemember that `unsafe_edit_backend.php` already hashes whatever password value is submitted through the Edit-Profile form before building the query, so if you go through the form normally you do not need to hash it yourself.\n\nThen **log in as Boby** on the login page using this new password to confirm it worked.\n\nOnce the injection succeeds, check Boby's **birthday** column (via the MySQL container or the Admin view). The flag will have appeared there.",
+      "solution": "Easiest path: log in as Alice, open Edit Profile, enter any new password in the **Password** field (the PHP code hashes it with `sha1()` automatically), and put `x' WHERE Name='Boby' -- -` (with **no** semicolon `;`) in the **PhoneNumber** field. It must be `PhoneNumber` because `PhoneNumber` comes *after* `Password` in the `UPDATE` query — putting `-- -` in an earlier field would comment out the `Password` assignment.\n\nAfter the injection, read Boby's **birthday** column — the flag appears there (planted by a MySQL trigger that fires when Boby's Password changes). Log in as Boby with the new password to confirm the password change.",
       "solution_penalized": true,
       "hints": [
         {
           "title": "Do I need to compute the SHA1 hash myself?",
-          "content": "No - submit the plaintext password through the form's Password field; the PHP code hashes it for you before the query runs.",
+          "content": "No — submit any plaintext password through the form's Password field; the PHP code hashes it for you before the query runs.",
           "hint_penalty": 10,
           "order": 0
         },
         {
-          "title": "How do I still target Boby, not Alice?",
-          "content": "Inject the row-redirecting payload `x' WHERE Name='Boby' -- -` (without `;`) into the **PhoneNumber** field (which comes after `Password` in the query).",
+          "title": "Where does the flag appear?",
+          "content": "After successfully changing Boby's Password, check Boby's **birthday** column — the flag is revealed there by a database trigger. Use `x' WHERE Name='Boby' -- -` (without `;`) in the **PhoneNumber** field to redirect the update.",
           "hint_penalty": 15,
           "order": 1
         }

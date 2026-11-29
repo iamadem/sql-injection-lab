@@ -134,22 +134,39 @@
   no_log: true
 
 # ---------------------------------------------------------------------------
-# 6. Write the per-sandbox targets for Task 3 (UPDATE-statement injection)
+# 6. Install the MySQL triggers that reveal Task 3 flags on injection
+#    The flag does not exist anywhere until the student's injection fires.
+#    A BEFORE UPDATE trigger watches columns unreachable through the
+#    legitimate Edit-Profile form; when one changes, the trigger plants
+#    the per-sandbox flag into a different column.
 # ---------------------------------------------------------------------------
-- name: Write the Task 3 target values for the student
-  copy:
-    dest: /home/seed/task3_targets.txt
-    owner: seed
-    group: seed
-    mode: "0644"
-    content: |
-      Task 3.1 - set Alice's (your own) salary to exactly: {{ target_salary_self }}
-      Task 3.2 - set Boby's salary to exactly:             {{ target_salary_boby }}
-      Task 3.3 - set Boby's password to exactly:           {{ target_password_boby }}
-
-      These three values are unique to your sandbox. Submit each one as the
-      answer to the matching level once you have made the change.
+- name: Render the trigger SQL from the template
+  template:
+    src: triggers.sql.j2
+    dest: /tmp/triggers.sql
+    mode: "0600"
   no_log: true
+
+- name: Copy the trigger SQL into the MySQL container
+  shell: docker cp /tmp/triggers.sql mysql-10.9.0.6:/tmp/triggers.sql
+  changed_when: true
+  no_log: true
+
+- name: Install the per-sandbox MySQL triggers for Task 3
+  shell: >
+    docker exec mysql-10.9.0.6
+    bash -c 'mysql -uroot -pdees < /tmp/triggers.sql'
+  changed_when: true
+  no_log: true
+
+- name: Remove the trigger SQL from the MySQL container
+  shell: docker exec mysql-10.9.0.6 rm -f /tmp/triggers.sql
+  changed_when: false
+
+- name: Remove the rendered trigger SQL from the host
+  file:
+    path: /tmp/triggers.sql
+    state: absent
 
 # ---------------------------------------------------------------------------
 # 7. Anti-cheat hardening: strip admin rights from the seed/dees account.
