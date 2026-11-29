@@ -22,7 +22,7 @@
       "order": 0,
       "estimated_duration": 2,
       "minimal_possible_solve_time": null,
-      "content": "# SQL Injection Attack Lab\n\nThis training is based on the **SEED Labs \"SQL Injection Attack Lab\"** (copyright (c) 2006-2020 Wenliang Du, CC BY-NC-SA 4.0), used here as the practical work (TP) of the System Security course.\n\nYou will attack a vulnerable Employee Management web application (`www.seed-server.com`) running in Docker containers on your sandbox, then fix the vulnerability using prepared statements.\n\n**Rules**\n- Every level has its own flag. Flags are unique to your sandbox and case-sensitive: do not share them, and do not accept flags from another student.\n- Using a hint costs points (shown on each level). Viewing the solution also costs points on all training levels.\n- The scenario is scored out of **200 points** (your grade out of 20 is `score / 10`).\n- This is an educational exercise. Do not use these techniques outside of this sandbox.\n"
+      "content": "# SQL Injection Attack Lab\n\nThis training is based on the **SEED Labs \"SQL Injection Attack Lab\"** (copyright (c) 2006-2020 Wenliang Du, CC BY-NC-SA 4.0), used here as the practical work (TP) of the System Security course.\n\nYou will attack a vulnerable Employee Management web application (`www.seed-server.com`) running in Docker containers on your sandbox, then fix the vulnerability using prepared statements.\n\n**Rules & Scoring**\n- Every level has its own flag. Flags are unique to your sandbox and case-sensitive: do not share them, and do not accept flags from another student.\n- Each task offers **gradual hints** that guide you step by step toward the answer. Using a hint deducts only the point cost shown before opening it, so you can still earn points.\n- **Note — Stuck on a task?** If you want the flag so you can move on to the next task, you can click **Reveal Solution** to display the solution along with the task's flag, **but you will not get any points (0 points) for that task**.\n- The scenario is scored out of **200 points** (your grade out of 20 is `score / 10`).\n- This is an educational exercise. Do not use these techniques outside of this sandbox.\n"
     },
     {
       "title": "Get Access",
@@ -42,21 +42,27 @@
       "minimal_possible_solve_time": null,
       "answer": null,
       "answer_variable_name": "secret_task1",
-      "content": "Get a shell on the MySQL container and query the database directly.\n\n```\n$ docker exec -it mysql-10.9.0.6 mysql -u root -pdees\n```\n\nThe database is called `sqllab_users` and contains one table, `credential`. Load it and print **all profile information of the employee Alice**.\n\n```\nmysql> use sqllab_users;\nmysql> show tables;\n```\n\nThe flag for this level is the value stored in Alice's **NickName** column.",
-      "solution": "```\ndocker exec -it mysql-10.9.0.6 mysql -u root -pdees\nmysql> use sqllab_users;\nmysql> SELECT * FROM credential WHERE Name='Alice';\n```\nThe flag is the value in the `NickName` column of that row.",
+      "content": "Get a shell on the MySQL container and query the database directly.\n\n```\n$ docker exec -it mysql-10.9.0.6 mysql -u root -pdees\n```\n\nThe database is called `sqllab_users` and contains one table, `credential`. Load it and print **all profile information of the employee Alice**.\n\n```\nmysql> use sqllab_users;\nmysql> show tables;\n```\n\nThe flag for this level is the value stored in Alice's **NickName** column.\n\n> **Note:** If you are stuck and want the flag to move on to the next task, you can click **Reveal Solution** to get the flag — **you will not get any points (0 points) for this task**. Try the gradual hints first if you want to keep points.",
+      "solution": "```\ndocker exec -it mysql-10.9.0.6 mysql -u root -pdees\nmysql> use sqllab_users;\nmysql> SELECT * FROM credential WHERE Name='Alice';\n```\nThe flag is the value in the `NickName` column of that row.\n\n**Flag:** `${ANSWER}`",
       "solution_penalized": true,
       "hints": [
         {
-          "title": "How do I connect to MySQL?",
-          "content": "Get a shell on the MySQL container with `docker exec -it mysql-10.9.0.6 mysql -u root -pdees`.",
-          "hint_penalty": 5,
+          "title": "Inspect the table columns first",
+          "content": "Once inside `mysql>` with `USE sqllab_users;` and `SHOW TABLES;`, run `DESCRIBE credential;` (or `SHOW COLUMNS FROM credential;`) to inspect the exact column names (`Name`, `NickName`, etc.).",
+          "hint_penalty": 2,
           "order": 0
         },
         {
-          "title": "Which SQL statement do I need?",
-          "content": "Use `SELECT * FROM credential WHERE Name='Alice';` after `USE sqllab_users;`.",
-          "hint_penalty": 10,
+          "title": "How to filter for one employee",
+          "content": "Use a `WHERE` clause to filter rows instead of printing the whole table: `SELECT * FROM <table> WHERE <column>='<value>';`. Remember that SQL text values must be enclosed in single quotes.",
+          "hint_penalty": 4,
           "order": 1
+        },
+        {
+          "title": "Exact query to find the flag",
+          "content": "Run `SELECT * FROM credential WHERE Name='Alice';` (or `SELECT NickName FROM credential WHERE Name='Alice';`), then submit the value shown in the `NickName` column.",
+          "hint_penalty": 4,
+          "order": 2
         }
       ],
       "incorrect_answer_limit": 10,
@@ -76,21 +82,27 @@
       "minimal_possible_solve_time": null,
       "answer": null,
       "answer_variable_name": "secret_task2a",
-      "content": "Open `http://www.seed-server.com` and look at the login page. The backend (`unsafe_home.php`) hashes the password with `sha1()` and builds this query from your input:\n\n```php\n$hashed_pwd = sha1($input_pwd);\n$sql = \"SELECT id, name, eid, salary, birth, ssn, address, email,\n        nickname, Password FROM credential\n        WHERE name='$input_uname' and Password='$hashed_pwd'\";\n```\n\nYou know the administrator's account name (`admin`) but not the password. Log in as `admin` **without knowing the password**, using SQL injection in the login form.\n\n**Important:** Logging in as `Admin` displays a table containing **all 6 employees** (starting with Alice at the top and Admin at the bottom). The flag for this level is the value shown in the **NickName** column of **Admin's row** specifically (not Alice's row).",
-      "solution": "Username: `admin' -- -` (or `admin' #`)\nPassword: `123` (any value)\n\nBecause `unsafe_home.php` passes `Password` through `sha1()`, injecting into the password field does not work. Injecting `admin' -- -` (with a space after `--`) or `admin' #` into the **Username** field comments out the `and Password=...` condition and returns only the `Admin` row. (Avoid `or 1=1`, which matches all rows and logs you in as Alice instead of Admin.) In the displayed table, read the **NickName** column of the **Admin** row.",
+      "content": "Open `http://www.seed-server.com` and look at the login page. The backend (`unsafe_home.php`) hashes the password with `sha1()` and builds this query from your input:\n\n```php\n$hashed_pwd = sha1($input_pwd);\n$sql = \"SELECT id, name, eid, salary, birth, ssn, address, email,\n        nickname, Password FROM credential\n        WHERE name='$input_uname' and Password='$hashed_pwd'\";\n```\n\nYou know the administrator's account name (`admin`) but not the password. Log in as `admin` **without knowing the password**, using SQL injection in the login form.\n\n**Important:** Logging in as `Admin` displays a table containing **all 6 employees** (starting with Alice at the top and Admin at the bottom). The flag for this level is the value shown in the **NickName** column of **Admin's row** specifically (not Alice's row).\n\n> **Note:** If you are stuck and want the flag to move on to the next task, you can click **Reveal Solution** to get the flag — **you will not get any points (0 points) for this task**. Try the gradual hints first if you want to keep points.",
+      "solution": "Username: `admin' -- -` (or `admin' #`)\nPassword: `123` (any value)\n\nBecause `unsafe_home.php` passes `Password` through `sha1()`, injecting into the password field does not work. Injecting `admin' -- -` (with a space after `--`) or `admin' #` into the **Username** field comments out the `and Password=...` condition and returns only the `Admin` row. (Avoid `or 1=1`, which matches all rows and logs you in as Alice instead of Admin.) In the displayed table, read the **NickName** column of the **Admin** row.\n\n**Flag:** `${ANSWER}`",
       "solution_penalized": true,
       "hints": [
         {
-          "title": "Where is the vulnerability?",
-          "content": "The Password field is hashed with `sha1()` before reaching SQL, so it cannot break the query. Look at `$input_uname` (the **Username** field) — it is concatenated directly into the SQL string with no escaping.",
-          "hint_penalty": 5,
+          "title": "Which login field is actually injectable?",
+          "content": "Check how the PHP code processes both inputs: `$input_pwd` is hashed with `sha1()` before reaching the SQL query, turning any quotes into harmless hex characters. Only `$input_uname` (the **Username** field) is concatenated directly into the SQL string.",
+          "hint_penalty": 3,
           "order": 0
         },
         {
-          "title": "What should the Username field contain?",
-          "content": "Close the string after `admin` and comment out the rest of the `WHERE` clause in the **Username** field, for example: `admin' -- -` (note the trailing space after `--`) or `admin' #`. Put anything in Password, then read the **NickName** of the **Admin** row in the resulting table.",
-          "hint_penalty": 10,
+          "title": "How to keep Admin and ignore the password check",
+          "content": "In the **Username** field, type `admin`, close the SQL string with `'`, and comment out the rest of the `WHERE` clause (`and Password='...'`) using `#` or `-- ` (with a space after `--`). Avoid payloads like `' or 1=1 #`, which return Alice (row 1) instead of Admin.",
+          "hint_penalty": 6,
           "order": 1
+        },
+        {
+          "title": "Exact payload and which row holds the flag",
+          "content": "Enter `admin' -- -` (note the space after `--`) or `admin' #` in **Username**, and any dummy value (e.g. `123`) in **Password**. In the 6-employee table displayed after login, scroll to the bottom row (**Admin**) and read its **NickName** column.",
+          "hint_penalty": 8,
+          "order": 2
         }
       ],
       "incorrect_answer_limit": 10,
@@ -110,21 +122,27 @@
       "minimal_possible_solve_time": null,
       "answer": null,
       "answer_variable_name": "secret_task2b",
-      "content": "Repeat the Task 2.1 attack **without using the webpage**, using `curl` to send the HTTP GET request directly. Example syntax:\n\n```\n$ curl 'www.seed-server.com/unsafe_home.php?username=alice&Password=11'\n```\n\nPut the URL and parameters inside single quotes so the shell does not interpret `&`. If your injection string needs special characters, URL-encode them: a single quote is `%27`, a space is `%20`, and `#` is `%23`.\n\nThe flag for this level is the value shown in the **Email** column of **Admin's row** in the resulting HTML table.",
-      "solution": "```\n$ curl 'www.seed-server.com/unsafe_home.php?username=admin%27%20--%20-&Password=11'\n```\n(Or `username=admin%27%20%23&Password=11`.) The `%27` is an encoded single quote and `%20` an encoded space, reproducing the `admin' -- -` payload in the `username` parameter. Read the **Email** cell in the **Admin** row of the returned HTML table.",
+      "content": "Repeat the Task 2.1 attack **without using the webpage**, using `curl` to send the HTTP GET request directly. Example syntax:\n\n```\n$ curl 'www.seed-server.com/unsafe_home.php?username=alice&Password=11'\n```\n\nPut the URL and parameters inside single quotes so the shell does not interpret `&`. If your injection string needs special characters, URL-encode them: a single quote is `%27`, a space is `%20`, and `#` is `%23`.\n\nThe flag for this level is the value shown in the **Email** column of **Admin's row** in the resulting HTML table.\n\n> **Note:** If you are stuck and want the flag to move on to the next task, you can click **Reveal Solution** to get the flag — **you will not get any points (0 points) for this task**. Try the gradual hints first if you want to keep points.",
+      "solution": "```\n$ curl 'www.seed-server.com/unsafe_home.php?username=admin%27%20--%20-&Password=11'\n```\n(Or `username=admin%27%20%23&Password=11`.) The `%27` is an encoded single quote and `%20` an encoded space, reproducing the `admin' -- -` payload in the `username` parameter. Read the **Email** cell in the **Admin** row of the returned HTML table.\n\n**Flag:** `${ANSWER}`",
       "solution_penalized": true,
       "hints": [
         {
-          "title": "How do I avoid shell interpreting my payload?",
-          "content": "Wrap the whole URL in single quotes on the command line, and URL-encode special characters inside the payload itself (`%27` for `'`, `%20` for space, `%23` for `#`).",
-          "hint_penalty": 5,
+          "title": "How the login form sends parameters",
+          "content": "The login page submits a GET request to `unsafe_home.php` with parameters `username` and `Password`. Wrap the full URL in single quotes (`curl 'http://www.seed-server.com/...'`) so your shell does not treat `&` as a background job separator.",
+          "hint_penalty": 3,
           "order": 0
         },
         {
-          "title": "What payload do I send?",
-          "content": "Reuse the same `username` bypass as Task 2.1, URL-encoded as the `username` parameter (e.g. `username=admin%27%20--%20-&Password=11`).",
-          "hint_penalty": 10,
+          "title": "Why raw quotes, spaces, or # fail in curl",
+          "content": "Unlike a browser, `curl` does not URL-encode special characters for you: spaces break the HTTP request line, and `#` starts a client-side fragment that `curl` strips before sending. Encode `'` as `%27`, spaces as `%20`, and `#` as `%23` inside the `username` parameter.",
+          "hint_penalty": 6,
           "order": 1
+        },
+        {
+          "title": "Exact curl command and where to read the flag",
+          "content": "Run `curl 'www.seed-server.com/unsafe_home.php?username=admin%27%20--%20-&Password=11'`. Look inside the returned HTML `<table>` for the `Admin` row (`<th> Admin</th>` near the bottom) and read its **Email** cell.",
+          "hint_penalty": 8,
+          "order": 2
         }
       ],
       "incorrect_answer_limit": 10,
@@ -144,21 +162,27 @@
       "minimal_possible_solve_time": null,
       "answer": "multi-query disabled",
       "answer_variable_name": null,
-      "content": "In SQL, a semicolon (`;`) separates two statements. Try to turn the login query into **two** statements, with the second one being an UPDATE or DELETE, by injecting a payload containing a `;`.\n\nYou will find that this does **not** work here, even though the query is otherwise vulnerable. There is a countermeasure preventing stacked queries on this kind of connection.\n\nIdentify this countermeasure (consult the SEED book / PHP MySQLi documentation) and submit its name as the flag.\n\nAccepted answer (case-insensitive): **multi-query disabled**",
-      "solution": "PHP's `mysqli::query()` only ever sends and executes a single statement to the server; it does not support stacked queries. Running several statements in one call requires the dedicated `mysqli::multi_query()` function, which this application does not use. This is what blocks the stacked-query attack here, independent of input sanitization.",
+      "content": "In SQL, a semicolon (`;`) separates two statements. Try to turn the login query into **two** statements, with the second one being an UPDATE or DELETE, by injecting a payload containing a `;`.\n\nYou will find that this does **not** work here, even though the query is otherwise vulnerable. There is a countermeasure preventing stacked queries on this kind of connection.\n\nIdentify this countermeasure (consult the SEED book / PHP MySQLi documentation) and submit its name as the flag.\n\nAccepted answer (case-insensitive): **multi-query disabled**\n\n> **Note:** If you are stuck and want the flag to move on to the next task, you can click **Reveal Solution** to get the flag — **you will not get any points (0 points) for this task**. Try the gradual hints first if you want to keep points.",
+      "solution": "PHP's `mysqli::query()` only ever sends and executes a single statement to the server; it does not support stacked queries. Running several statements in one call requires the dedicated `mysqli::multi_query()` function, which this application does not use. This is what blocks the stacked-query attack here, independent of input sanitization.\n\n**Flag:** `${ANSWER}`",
       "solution_penalized": true,
       "hints": [
         {
-          "title": "What did you try to inject?",
-          "content": "Try a payload such as `x'; UPDATE credential SET Salary=1 WHERE Name='Boby'; -- -` as the username.",
-          "hint_penalty": 10,
+          "title": "Test a stacked query first",
+          "content": "Try injecting a semicolon followed by a second statement in **Username**, such as `x'; UPDATE credential SET Salary=1 WHERE Name='Boby'; -- -`. Observe that login fails with a SQL error and Boby's `Salary` in MySQL does not change.",
+          "hint_penalty": 3,
           "order": 0
         },
         {
-          "title": "Why didn't it run two statements?",
-          "content": "Look up how PHP's mysqli `query()` function differs from `multi_query()`.",
-          "hint_penalty": 10,
+          "title": "Check which PHP MySQLi method is used",
+          "content": "The failure is not caused by input filtering — `unsafe_home.php` calls `$conn->query($sql)`. Compare PHP's `mysqli::query()` with `mysqli::multi_query()` in the PHP documentation.",
+          "hint_penalty": 5,
           "order": 1
+        },
+        {
+          "title": "Identify the countermeasure name",
+          "content": "By design, `mysqli::query()` only executes a single SQL statement per call: stacked queries separated by `;` are turned off unless `mysqli::multi_query()` is explicitly used. Submit the accepted phrase shown in the prompt (`multi-...`).",
+          "hint_penalty": 6,
+          "order": 2
         }
       ],
       "incorrect_answer_limit": 10,
@@ -178,21 +202,27 @@
       "minimal_possible_solve_time": null,
       "answer": null,
       "answer_variable_name": "flag_task3a",
-      "content": "Log in to the Edit-Profile page as Alice (`seedalice` is the real password) and look at the backend query (`unsafe_edit_backend.php`):\n\n```php\n$sql = \"UPDATE credential SET nickname='$input_nickname',\n        email='$input_email', address='$input_address',\n        Password='$hashed_pwd', PhoneNumber='$input_phonenumber'\n        WHERE ID=$id;\";\n```\n\nEmployees are not authorized to change their `Salary` column through this form, but one of the fields above is not sanitized. Use it to also update your own `Salary` to **any** value different from the current one (e.g. `999999`).\n\nOnce your injection has successfully changed Alice's Salary, **log back in** (Task 1 query or the home page) and look at Alice's **SSN** column. The flag will have appeared there — it did not exist before your injection.",
-      "solution": "Inject through the `nickname` (or any other unsanitized) field, for example:\n`nickname = x', Salary='999999` \nso the resulting query becomes:\n`UPDATE credential SET nickname='x', Salary='999999', email=...`\n\nAfter the injection fires, log back in and read Alice's **SSN** column — the flag appears there (planted by a MySQL trigger that fires when Alice's Salary changes).",
+      "content": "Log in to the Edit-Profile page as Alice (`seedalice` is the real password) and look at the backend query (`unsafe_edit_backend.php`):\n\n```php\n$sql = \"UPDATE credential SET nickname='$input_nickname',\n        email='$input_email', address='$input_address',\n        Password='$hashed_pwd', PhoneNumber='$input_phonenumber'\n        WHERE ID=$id;\";\n```\n\nEmployees are not authorized to change their `Salary` column through this form, but one of the fields above is not sanitized. Use it to also update your own `Salary` to **any** value different from the current one (e.g. `999999`).\n\nOnce your injection has successfully changed Alice's Salary, **log back in** (Task 1 query or the home page) and look at Alice's **SSN** column. The flag will have appeared there — it did not exist before your injection.\n\n> **Note:** If you are stuck and want the flag to move on to the next task, you can click **Reveal Solution** to get the flag — **you will not get any points (0 points) for this task**. Try the gradual hints first if you want to keep points.",
+      "solution": "Inject through the `NickName` (or any other unsanitized) field, for example:\n`NickName = x', Salary='999999`\nso the resulting query becomes:\n`UPDATE credential SET nickname='x', Salary='999999', email='...', ... WHERE ID=1;`\n\nAfter clicking **Save**, you are redirected to Alice's profile page. Read Alice's **SSN** row — the flag appears there (planted by a MySQL trigger that fires when Alice's Salary changes).\n\n**Flag:** `${ANSWER}`",
       "solution_penalized": true,
       "hints": [
         {
-          "title": "Which field can I abuse?",
-          "content": "Any of the fields built into the UPDATE statement with no escaping (nickname, email, address, phone number) can be used to break out and add more columns to SET.",
-          "hint_penalty": 10,
+          "title": "How to add Salary to the UPDATE statement",
+          "content": "In `unsafe_edit_backend.php`, `WHERE ID=$id` already targets Alice's row. Look at the `SET` clause: all four text fields (`nickname`, `email`, `address`, `PhoneNumber`) are concatenated inside single quotes without escaping, so breaking out of one lets you append `, Salary=...` to `SET`.",
+          "hint_penalty": 4,
           "order": 0
         },
         {
-          "title": "What should I inject?",
-          "content": "Close the value with a quote, then add a comma and `Salary='999999'` (or any number), for example: `x', Salary='999999` as the nickname. After it works, check Alice's SSN column for the flag.",
-          "hint_penalty": 15,
+          "title": "Keep the SQL quote balance valid",
+          "content": "In **NickName**, your text replaces `$input_nickname` inside `nickname='$input_nickname', email=...`. Close the first string with `x'`, add `, Salary='999999`, and **do not** put a closing quote at the very end — PHP's template adds `'` right after your input before `, email=`.",
+          "hint_penalty": 7,
           "order": 1
+        },
+        {
+          "title": "Exact payload and where the flag appears",
+          "content": "Log in as Alice (`seedalice`), open **Edit Profile**, enter `x', Salary='999999` in **NickName**, and click **Save**. When redirected back to Alice's profile page, verify `Salary` changed and read the **SSN** row — the database trigger writes the flag there.",
+          "hint_penalty": 9,
+          "order": 2
         }
       ],
       "incorrect_answer_limit": 10,
@@ -212,21 +242,27 @@
       "minimal_possible_solve_time": null,
       "answer": null,
       "answer_variable_name": "flag_task3b",
-      "content": "Repeat the Task 3.1 technique, but this time target **Boby's** row instead of your own (you are editing your own profile, but the injected SQL can reference any row with its own `WHERE`).\n\nChange Boby's Salary to **any** value different from the current one.\n\nOnce the injection succeeds, check Boby's **SSN** column (by querying the database in the MySQL container as in Task 1, or by logging in as Admin). The flag will have appeared there.",
-      "solution": "Set `NickName` to `x', Salary='1` and `PhoneNumber` to `x' WHERE Name='Boby' -- -` (with **no** semicolon `;`, because `mysqli::query()` rejects multi-statement syntax).\n\nThis turns the query into:\n`UPDATE credential SET nickname='x', Salary='1', ..., PhoneNumber='x' WHERE Name='Boby' -- -' WHERE ID=1;`\n\nAfter the injection, read Boby's **SSN** column — the flag appears there (planted by a MySQL trigger that fires when Boby's Salary changes).",
+      "content": "Repeat the Task 3.1 technique, but this time target **Boby's** row instead of your own (you are editing your own profile, but the injected SQL can reference any row with its own `WHERE`).\n\nChange Boby's Salary to **any** value different from the current one.\n\nOnce the injection succeeds, check Boby's **SSN** column (by querying the database in the MySQL container as in Task 1, or by logging in as Admin). The flag will have appeared there.\n\n> **Note:** If you are stuck and want the flag to move on to the next task, you can click **Reveal Solution** to get the flag — **you will not get any points (0 points) for this task**. Try the gradual hints first if you want to keep points.",
+      "solution": "Set **NickName** to `x', Salary='1` and **PhoneNumber** to `x' WHERE Name='Boby' -- -` (with **no** semicolon `;`, because `mysqli::query()` rejects multi-statement syntax).\n\nThis turns the query into:\n`UPDATE credential SET nickname='x', Salary='1', ..., PhoneNumber='x' WHERE Name='Boby' -- -' WHERE ID=1;`\n\nAfter the injection, read Boby's **SSN** column (via MySQL or Admin view) — the flag appears there (planted by a MySQL trigger that fires when Boby's Salary changes).\n\n**Flag:** `${ANSWER}`",
       "solution_penalized": true,
       "hints": [
         {
-          "title": "How do I target a row that isn't mine?",
-          "content": "Inject a replacement `WHERE` clause in `PhoneNumber` (for example `x' WHERE Name='Boby' -- -`) without a semicolon `;`, so the trailing `WHERE ID=$id` is commented out.",
-          "hint_penalty": 10,
+          "title": "Why Task 3.1 only updated Alice",
+          "content": "At the end of `unsafe_edit_backend.php`'s query sits `WHERE ID=$id`, which restricts the `UPDATE` to Alice's row (`ID=1`). To modify Boby instead, you must inject your own `WHERE Name='Boby'` clause and comment out the trailing `WHERE ID=$id`.",
+          "hint_penalty": 3,
           "order": 0
         },
         {
-          "title": "Where does the flag appear?",
-          "content": "After successfully changing Boby's Salary, check Boby's **SSN** column — the flag is revealed there by a database trigger.",
-          "hint_penalty": 10,
+          "title": "Where to place the Salary and WHERE payloads",
+          "content": "Remember from Task 2.3 that `;` is rejected by `mysqli::query()` — do NOT use a semicolon. Put the `Salary` change in **NickName** (like Task 3.1), and put your `WHERE` override + comment (`-- -` or `#`) in **PhoneNumber**, which is the very last field right before `WHERE ID=$id`.",
+          "hint_penalty": 6,
           "order": 1
+        },
+        {
+          "title": "Exact payloads and where to read Boby's flag",
+          "content": "In **Edit Profile** as Alice, set **NickName** to `x', Salary='1` and **PhoneNumber** to `x' WHERE Name='Boby' -- -` (no semicolon), then click **Save**. Check Boby's row (via the MySQL container as in Task 1, or by logging in as Admin like Task 2.1) and read Boby's **SSN** column.",
+          "hint_penalty": 8,
+          "order": 2
         }
       ],
       "incorrect_answer_limit": 10,
@@ -246,21 +282,27 @@
       "minimal_possible_solve_time": null,
       "answer": null,
       "answer_variable_name": "flag_task3c",
-      "content": "The database stores `SHA1(password)`, not the plaintext. Using the same injection technique as Task 3.2, change Boby's password to **any** new value.\n\nRemember that `unsafe_edit_backend.php` already hashes whatever password value is submitted through the Edit-Profile form before building the query, so if you go through the form normally you do not need to hash it yourself.\n\nThen **log in as Boby** on the login page using this new password to confirm it worked.\n\nOnce the injection succeeds, check Boby's **birthday** column (via the MySQL container or the Admin view). The flag will have appeared there.",
-      "solution": "Easiest path: log in as Alice, open Edit Profile, enter any new password in the **Password** field (the PHP code hashes it with `sha1()` automatically), and put `x' WHERE Name='Boby' -- -` (with **no** semicolon `;`) in the **PhoneNumber** field. It must be `PhoneNumber` because `PhoneNumber` comes *after* `Password` in the `UPDATE` query — putting `-- -` in an earlier field would comment out the `Password` assignment.\n\nAfter the injection, read Boby's **birthday** column — the flag appears there (planted by a MySQL trigger that fires when Boby's Password changes). Log in as Boby with the new password to confirm the password change.",
+      "content": "The database stores `SHA1(password)`, not the plaintext. Using the same injection technique as Task 3.2, change Boby's password to **any** new value.\n\nRemember that `unsafe_edit_backend.php` already hashes whatever password value is submitted through the Edit-Profile form before building the query, so if you go through the form normally you do not need to hash it yourself.\n\nThen **log in as Boby** on the login page using this new password to confirm it worked.\n\nOnce the injection succeeds, look at Boby's **Birth** row on his profile page (or the `birth` column via MySQL / the Admin view). The flag will have appeared there.\n\n> **Note:** If you are stuck and want the flag to move on to the next task, you can click **Reveal Solution** to get the flag — **you will not get any points (0 points) for this task**. Try the gradual hints first if you want to keep points.",
+      "solution": "Easiest path: log in as Alice, open Edit Profile, enter any new password (e.g. `newpass123`) in the **Password** field (the PHP code hashes it with `sha1()` automatically), and put `x' WHERE Name='Boby' -- -` (with **no** semicolon `;`) in the **PhoneNumber** field. It must be `PhoneNumber` because `PhoneNumber` comes *after* `Password` in the `UPDATE` query — putting `-- -` in an earlier field would comment out the `Password` assignment.\n\nClick Save (Alice's session will fail to reload — go back to the login page), then log in as **Boby** with your new password. Read Boby's **Birth** row on his profile page (planted by a MySQL trigger that fires when Boby's Password changes).\n\n**Flag:** `${ANSWER}`",
       "solution_penalized": true,
       "hints": [
         {
-          "title": "Do I need to compute the SHA1 hash myself?",
-          "content": "No — submit any plaintext password through the form's Password field; the PHP code hashes it for you before the query runs.",
-          "hint_penalty": 10,
+          "title": "How the Edit-Profile Password box behaves",
+          "content": "In `unsafe_edit_backend.php`, when **Password** is non-empty, PHP runs `$hashed_pwd = sha1($input_pwd);` and inserts `Password='$hashed_pwd'` into the `UPDATE` query. Typing any plaintext password into the **Password** box automatically generates a valid SHA-1 hash for you.",
+          "hint_penalty": 4,
           "order": 0
         },
         {
-          "title": "Where does the flag appear?",
-          "content": "After successfully changing Boby's Password, check Boby's **birthday** column — the flag is revealed there by a database trigger. Use `x' WHERE Name='Boby' -- -` (without `;`) in the **PhoneNumber** field to redirect the update.",
-          "hint_penalty": 15,
+          "title": "Why the comment must go after Password",
+          "content": "Check the column order in `unsafe_edit_backend.php`: `nickname`, `email`, `address`, **`Password`**, **`PhoneNumber`**, `WHERE ID=$id`. If you put `-- -` or `#` in `NickName`, `Email`, or `Address`, it comments out `Password='$hashed_pwd'`! You must redirect `WHERE` from **PhoneNumber**.",
+          "hint_penalty": 7,
           "order": 1
+        },
+        {
+          "title": "Exact steps and where the flag appears",
+          "content": "Log in as Alice, open **Edit Profile**, type a new password (e.g. `newpass123`) in **Password**, and put `x' WHERE Name='Boby' -- -` in **PhoneNumber**, then click **Save** (Alice's current session will fail to reload because PHP overwrote `$_SESSION['pwd']` — click Go back). Log in as `Boby` with `newpass123` and read the **Birth** row on Boby's profile page.",
+          "hint_penalty": 9,
+          "order": 2
         }
       ],
       "incorrect_answer_limit": 10,
@@ -280,21 +322,27 @@
       "minimal_possible_solve_time": null,
       "answer": "No matching account found.",
       "answer_variable_name": null,
-      "content": "Point your browser to `http://www.seed-server.com/defense/`. This page queries the database through `unsafe.php`, located on the seed host at `~/Labsetup/image_www/Code/defense/unsafe.php` (and inside the running container at `/var/www/SQL_Injection/defense/unsafe.php`).\n\nEdit `unsafe.php` so that the query uses a **prepared statement** instead of string concatenation, following this pattern:\n\n```php\n$stmt = $conn->prepare(\"SELECT ... FROM credential WHERE name = ? and Password = ?\");\n$stmt->bind_param(\"ss\", $input_uname, $hashed_pwd);\n$stmt->execute();\n```\n\nAfter editing the file, if you changed it inside the running container, restart Apache inside that container (`docker exec www-10.9.0.5 service apache2 restart`) for the change to take effect; if you changed it on the host, rebuild and restart the containers instead.\n\nVerify your fix by trying the Task 2.1 payload again on `/defense/`: it must now **fail to log in**, instead of bypassing authentication.\n\nThe flag for this level (same for every student) is the exact message this defended page shows after a failed login attempt (one small, documented addition was made to `getinfo.php` only - never to `unsafe.php`, which you edit - so that a failed login prints a clear message instead of a blank page).\n\nAccepted answer (case-insensitive): **No matching account found.**",
-      "solution": "```php\n$stmt = $conn->prepare(\"SELECT id, name, eid, salary, ssn FROM credential WHERE name = ? and Password = ?\");\n$stmt->bind_param(\"ss\", $input_uname, $hashed_pwd);\n$stmt->execute();\n$result = $stmt->get_result();\nif ($result->num_rows > 0) {\n  $firstrow = $result->fetch_assoc();\n  $id     = $firstrow[\"id\"];\n  $name   = $firstrow[\"name\"];\n  $eid    = $firstrow[\"eid\"];\n  $salary = $firstrow[\"salary\"];\n  $ssn    = $firstrow[\"ssn\"];\n}\n$stmt->close();\n```\nWith the data bound as parameters instead of concatenated into the SQL text, an injection payload is treated as literal data and the query no longer matches any row. `getinfo.php` then shows \"No matching account found.\" instead of returning an employee profile.",
+      "content": "Point your browser to `http://www.seed-server.com/defense/`. This page queries the database through `unsafe.php`, located on the seed host at `~/Labsetup/image_www/Code/defense/unsafe.php` (and inside the running container at `/var/www/SQL_Injection/defense/unsafe.php`).\n\nEdit `unsafe.php` so that the query uses a **prepared statement** instead of string concatenation, following this pattern:\n\n```php\n$stmt = $conn->prepare(\"SELECT ... FROM credential WHERE name = ? and Password = ?\");\n$stmt->bind_param(\"ss\", $input_uname, $hashed_pwd);\n$stmt->execute();\n```\n\nAfter editing the file, if you changed it inside the running container, restart Apache inside that container (`docker exec www-10.9.0.5 service apache2 restart`) for the change to take effect; if you changed it on the host, rebuild and restart the containers instead.\n\nVerify your fix by trying the Task 2.1 payload again on `/defense/`: it must now **fail to log in**, instead of bypassing authentication.\n\nThe flag for this level (same for every student) is the exact message this defended page shows after a failed login attempt (one small, documented addition was made to `getinfo.php` only - never to `unsafe.php`, which you edit - so that a failed login prints a clear message instead of a blank page).\n\nAccepted answer (case-insensitive): **No matching account found.**\n\n> **Note:** If you are stuck and want the flag to move on to the next task, you can click **Reveal Solution** to get the flag — **you will not get any points (0 points) for this task**. Try the gradual hints first if you want to keep points.",
+      "solution": "```php\n$stmt = $conn->prepare(\"SELECT id, name, eid, salary, ssn FROM credential WHERE name = ? and Password = ?\");\n$stmt->bind_param(\"ss\", $input_uname, $hashed_pwd);\n$stmt->execute();\n$result = $stmt->get_result();\nif ($result->num_rows > 0) {\n  $firstrow = $result->fetch_assoc();\n  $id     = $firstrow[\"id\"];\n  $name   = $firstrow[\"name\"];\n  $eid    = $firstrow[\"eid\"];\n  $salary = $firstrow[\"salary\"];\n  $ssn    = $firstrow[\"ssn\"];\n}\n$stmt->close();\n```\nWith the data bound as parameters instead of concatenated into the SQL text, an injection payload is treated as literal data and the query no longer matches any row. `getinfo.php` then shows \"No matching account found.\" instead of returning an employee profile.\n\n**Flag:** `${ANSWER}`",
       "solution_penalized": true,
       "hints": [
         {
-          "title": "What is the prepared-statement syntax?",
-          "content": "Replace the variables in the SQL string with `?` placeholders, then call `$conn->prepare()`, `$stmt->bind_param()` and `$stmt->execute()`.",
-          "hint_penalty": 10,
+          "title": "Separate SQL structure from user inputs",
+          "content": "Open `unsafe.php` (at `/var/www/SQL_Injection/defense/unsafe.php` inside `www-10.9.0.5`, or `~/Labsetup/image_www/Code/defense/unsafe.php` on the host). Replace the `$conn->query(\"SELECT ... WHERE name='$input_uname'...\")` call with `$stmt = $conn->prepare(\"SELECT id, name, eid, salary, ssn FROM credential WHERE name = ? and Password = ?\");`.",
+          "hint_penalty": 4,
           "order": 0
         },
         {
-          "title": "How do I apply the change?",
-          "content": "Edit the file either on the host (rebuild/restart the containers) or directly inside the running www container with nano, then restart Apache inside that container.",
-          "hint_penalty": 15,
+          "title": "Bind parameters and populate variables for getinfo.php",
+          "content": "After `prepare()`, call `$stmt->bind_param(\"ss\", $input_uname, $hashed_pwd);` (`\"ss\"` binds two strings) and `$stmt->execute();`. Then call `$result = $stmt->get_result();` and keep the `if ($result->num_rows > 0)` block with `$firstrow = $result->fetch_assoc();` so `$id`, `$name`, `$eid`, `$salary`, and `$ssn` still work for `getinfo.php`.",
+          "hint_penalty": 7,
           "order": 1
+        },
+        {
+          "title": "Apply the edit and verify both valid and injected logins",
+          "content": "If you edited `/var/www/SQL_Injection/defense/unsafe.php` inside `www-10.9.0.5`, run `docker exec www-10.9.0.5 service apache2 restart` (if you edited in `~/Labsetup`, run `docker-compose up -d --build` there). Test `http://www.seed-server.com/defense/`: `Alice` / `seedalice` must still log in, while `admin' -- -` fails and shows the error message to submit.",
+          "hint_penalty": 9,
+          "order": 2
         }
       ],
       "incorrect_answer_limit": 10,
